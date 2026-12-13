@@ -1,0 +1,154 @@
+name: Build Download VF APK from Release ZIP
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "GitHub Release tag containing the source ZIP"
+        required: true
+        default: "v0.2.0"
+        type: string
+      asset_name:
+        description: "Exact source ZIP asset name attached to that Release"
+        required: true
+        default: "DownloadVF-0.2.0-source.zip"
+        type: string
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: download-vf-release-build-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Download source ZIP from this repository Release
+        id: source
+        shell: bash
+        env:
+          INPUT_TAG: ${{ inputs.release_tag }}
+          INPUT_ASSET: ${{ inputs.asset_name }}
+          RELEASE_EVENT_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_EVENT_NAME" == "release" ]]; then
+            TAG="$RELEASE_EVENT_TAG"
+            ASSET="DownloadVF-${TAG#v}-source.zip"
+          else
+            TAG="$INPUT_TAG"
+            ASSET="$INPUT_ASSET"
+          fi
+          [[ -n "$TAG" && -n "$ASSET" ]] || { echo "::error::Release tag/asset is empty"; exit 1; }
+          [[ "$ASSET" == *.zip && "$ASSET" != */* ]] || { echo "::error::Asset must be a ZIP filename"; exit 1; }
+          mkdir -p "$RUNNER_TEMP/source-zip" "$GITHUB_WORKSPACE/source"
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "$ASSET" --dir "$RUNNER_TEMP/source-zip"
+          ZIP="$RUNNER_TEMP/source-zip/$ASSET"
+          [[ -s "$ZIP" ]] || { echo "::error::Release ZIP not found or empty: $ASSET (tag $TAG)"; exit 1; }
+          echo "zip_path=$ZIP" >> "$GITHUB_OUTPUT"
+          echo "Downloaded $ASSET from release $TAG"
+          ls -lh "$ZIP"
+
+      - name: Validate ZIP and extract the actual Android project root
+        shell: bash
+        env:
+          ZIP_PATH: ${{ steps.source.outputs.zip_path }}
+        run: |
+          set -euo pipefail
+          python3 - "$ZIP_PATH" "$GITHUB_WORKSPACE/source" <<'PY'
+          import pathlib, shutil, sys, zipfile
+          archive = pathlib.Path(sys.argv[1])
+          dest = pathlib.Path(sys.argv[2]).resolve()
+          if not zipfile.is_zipfile(archive):
+              raise SystemExit("ERROR: Release asset is not a valid ZIP file")
+          with zipfile.ZipFile(archive) as z:
+              bad = z.testzip()
+              if bad:
+                  raise SystemExit(f"ERROR: ZIP integrity check failed: {bad}")
+              files = [i for i in z.infolist() if not i.is_dir()]
+              for i in files:
+                  p = pathlib.PurePosixPath(i.filename)
+                  if p.is_absolute() or ".." in p.parts:
+                      raise SystemExit(f"ERROR: Unsafe ZIP path: {i.filename}")
+              roots = set()
+              for i in files:
+                  parts = pathlib.PurePosixPath(i.filename).parts
+                  if parts and parts[-1] == "settings.gradle.kts":
+                      roots.add("/".join(parts[:-1]))
+              if len(roots) != 1:
+                  raise SystemExit(f"ERROR: Expected one project root with settings.gradle.kts; found {sorted(roots)}")
+              prefix = next(iter(roots))
+              names = {i.filename.rstrip("/") for i in z.infolist()}
+              required = ["settings.gradle.kts", "build.gradle.kts", "app/build.gradle.kts",
+                          "app/src/main/AndroidManifest.xml", "scripts/prepare-native-libs.sh"]
+              missing = [f for f in required if (f"{prefix}/{f}" if prefix else f) not in names]
+              if missing:
+                  raise SystemExit("ERROR: Incomplete Android project ZIP; missing: " + ", ".join(missing))
+              for i in files:
+                  p = pathlib.PurePosixPath(i.filename)
+                  if prefix:
+                      if p.parts[0] != prefix:
+                          continue
+                      p = pathlib.PurePosixPath(*p.parts[1:])
+                  if not p.parts:
+                      continue
+                  target = (dest / pathlib.Path(*p.parts)).resolve()
+                  if dest not in target.parents:
+                      raise SystemExit(f"ERROR: Extraction path escaped destination: {i.filename}")
+                  target.parent.mkdir(parents=True, exist_ok=True)
+                  with z.open(i) as src, target.open("wb") as out:
+                      shutil.copyfileobj(src, out)
+          print("ZIP validated; Android project extracted to", dest)
+          PY
+          test -f source/settings.gradle.kts
+          test -f source/app/build.gradle.kts
+          test -f source/app/src/main/AndroidManifest.xml
+          test -f source/scripts/prepare-native-libs.sh
+          echo "Project root checks passed."
+
+      - name: Install Android SDK components
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358"
+
+      - name: Prepare FFmpeg native C++ runtime
+        working-directory: source
+        run: bash scripts/prepare-native-libs.sh "$ANDROID_HOME/ndk/28.2.13676358"
+
+      - name: Set up Gradle 8.13
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.13"
+
+      - name: Build debug APK
+        working-directory: source
+        run: gradle :app:assembleDebug --stacktrace
+
+      - name: Verify APK output
+        run: |
+          set -euo pipefail
+          APK="source/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK" || { echo "::error::APK not found at $APK"; exit 1; }
+          ls -lh "$APK"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Download-VF-debug
+          path: source/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
