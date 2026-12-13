@@ -7,12 +7,12 @@ on:
       release_tag:
         description: "GitHub Release tag containing the source ZIP"
         required: true
-        default: "v0.3.0"
+        default: "v0.4.0"
         type: string
       asset_name:
         description: "Exact source ZIP asset name attached to that Release"
         required: true
-        default: "DownloadVF-0.3.0-source.zip"
+        default: "DownloadVF-0.4.0-source.zip"
         type: string
   release:
     types: [published]
@@ -30,6 +30,7 @@ jobs:
     timeout-minutes: 50
     env:
       GH_TOKEN: ${{ github.token }}
+
     steps:
       - name: Set up Java 17
         uses: actions/setup-java@v4
