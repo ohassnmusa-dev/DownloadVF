@@ -13,6 +13,7 @@ object YtDlpMaintenance {
     private const val CHECK_INTERVAL = 24L * 60L * 60L * 1000L
 
     suspend fun updateIfDue(context: Context, force: Boolean = false): String = withContext(Dispatchers.IO) {
+        synchronized(YoutubeDLOperationLock.monitor) {
         val app = context.applicationContext
         val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val now = System.currentTimeMillis()
@@ -47,6 +48,7 @@ object YtDlpMaintenance {
             throw error
         } finally {
             backup.delete()
+        }
         }
     }
 }
