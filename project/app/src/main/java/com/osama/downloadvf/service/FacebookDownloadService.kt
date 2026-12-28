@@ -14,6 +14,7 @@ import androidx.core.app.NotificationCompat
 import com.osama.downloadvf.data.DownloadCenter
 import com.osama.downloadvf.data.DownloadItem
 import com.osama.downloadvf.data.DownloadStatus
+import com.osama.downloadvf.data.CookiesStore
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
 import kotlinx.coroutines.CoroutineScope
@@ -82,7 +83,14 @@ class FacebookDownloadService : Service() {
                     addOption("--no-mtime")
                     addOption("--newline")
                     addOption("--continue")
+                    addOption("--no-overwrites")
+                    addOption("--socket-timeout", "20")
+                    addOption("--retries", "10")
+                    addOption("--fragment-retries", "10")
                     addOption("-f", selector)
+                    CookiesStore.getFile(this@FacebookDownloadService)?.let {
+                        addOption("--cookies", it.absolutePath)
+                    }
                     if (item.audioOnly) {
                         addOption("--extract-audio")
                         addOption("--audio-format", "m4a")
@@ -111,10 +119,14 @@ class FacebookDownloadService : Service() {
                         notificationId(id), makeNotification(title, percent, "$percent%$etaLabel")
                     )
                 }
-                val output = folder.listFiles()?.filter { it.isFile }?.maxByOrNull { it.lastModified() }
-                val saved = output?.let { runCatching { publishToDownloads(it, item.audioOnly) }.getOrElse { _ -> it.absolutePath } }
-                val bytes = output?.length()
-                if (saved?.startsWith("content://") == true) output?.delete()
+                val output = folder.listFiles()?.filter {
+                    it.isFile && !it.name.endsWith(".part") && !it.name.endsWith(".ytdl")
+                }?.maxByOrNull { it.lastModified() }
+                    ?: error("yt-dlp انتهى دون إنشاء ملف نهائي. تحقق من الرابط أو تسجيل الدخول عبر Cookies.")
+                val saved = runCatching { publishToDownloads(output, item.audioOnly) }
+                    .getOrElse { output.absolutePath }
+                val bytes = output.length()
+                if (saved.startsWith("content://")) output.delete()
                 val current = DownloadCenter.items.value.firstOrNull { it.id == id } ?: item
                 DownloadCenter.upsert(current.copy(
                     progress = 100,
