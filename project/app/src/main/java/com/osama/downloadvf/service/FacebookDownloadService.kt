@@ -18,6 +18,7 @@ import com.osama.downloadvf.data.CookiesStore
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -74,7 +75,7 @@ class FacebookDownloadService : Service() {
         DownloadCenter.upsert(item)
         startForeground(notificationId(id), makeNotification(title, 0, "Starting download…"))
 
-        val job = scope.launch {
+        val job = scope.launch(start = CoroutineStart.LAZY) {
             try {
                 val folderType = if (item.audioOnly) Environment.DIRECTORY_MUSIC else Environment.DIRECTORY_MOVIES
                 val folder = File(getExternalFilesDir(folderType) ?: filesDir, "Download VF/$id").apply { mkdirs() }
@@ -155,6 +156,7 @@ class FacebookDownloadService : Service() {
             }
         }
         active[id] = job
+        job.start()
         return START_NOT_STICKY
     }
 
