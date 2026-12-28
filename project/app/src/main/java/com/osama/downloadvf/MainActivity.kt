@@ -176,6 +176,8 @@ class MainActivity : ComponentActivity() {
 private fun DownloadVFApp(initialLink: String = "") {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val openVideoWithText = openVideoWithText
+    val noExternalPlayerText = noExternalPlayerText
     val preferences = remember { context.getSharedPreferences("download_vf_preferences", 0) }
 
     var page by remember { mutableStateOf(AppPage.HOME) }
@@ -1003,6 +1005,11 @@ private fun SettingsScreen(
     var engineMessage by remember { mutableStateOf<String?>(null) }
     var engineBusy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val cookiesImportedText = cookiesImportedText
+    val cookiesImportFailedText = tr("Import failed.", "فشل الاستيراد.")
+    val cookiesRemovedText = cookiesRemovedText
+    val installedVersionPrefix = tr("Installed version: ", "الإصدار المثبت: ")
+    val updateFailedText = tr("Update failed; previous version was retained.", "فشل التحديث وتم الاحتفاظ بالإصدار السابق.")
     val cookiesPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             runCatching { CookiesStore.import(context, uri) }
@@ -1010,7 +1017,7 @@ private fun SettingsScreen(
                     cookiesReady = true
                     cookiesMessage = tr("Cookies imported securely on this device.", "تم استيراد Cookies محلياً وبأمان على هذا الجهاز.")
                 }
-                .onFailure { cookiesMessage = it.message ?: tr("Import failed.", "فشل الاستيراد.") }
+                .onFailure { cookiesMessage = it.message ?: cookiesImportFailedText }
         }
     }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -1056,9 +1063,9 @@ private fun SettingsScreen(
                 scope.launch {
                     try {
                         val version = YtDlpMaintenance.updateIfDue(context, force = true)
-                        engineMessage = tr("Installed version: ", "الإصدار المثبت: ") + version
+                        engineMessage = installedVersionPrefix + version
                     } catch (exception: Exception) {
-                        engineMessage = exception.message ?: tr("Update failed; previous version was retained.", "فشل التحديث وتم الاحتفاظ بالإصدار السابق.")
+                        engineMessage = exception.message ?: updateFailedText
                     } finally { engineBusy = false }
                 }
             }, enabled = !engineBusy, modifier = Modifier.fillMaxWidth(),
