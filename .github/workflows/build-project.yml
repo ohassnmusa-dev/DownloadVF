@@ -1,0 +1,97 @@
+name: Build Download VF 0.5.0
+
+on:
+  push:
+    branches:
+      - feature/youtube-support-0.5.0
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: download-vf-0-5-0-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    steps:
+      - name: Check out source branch
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Reconstruct original source archive
+        run: |
+          set -euo pipefail
+          cat source_parts/part-*.b64 | base64 -d > DownloadVF-0.5.0-source.tar.gz
+          test -s DownloadVF-0.5.0-source.tar.gz
+          mkdir -p project
+          tar -xzf DownloadVF-0.5.0-source.tar.gz -C project
+          test -f project/settings.gradle.kts
+          test -f project/app/build.gradle.kts
+          test -f project/app/src/main/AndroidManifest.xml
+          test -f project/app/src/main/java/com/osama/downloadvf/MainActivity.kt
+          test -f project/app/src/main/java/com/osama/downloadvf/data/FacebookVideoResolver.kt
+          echo "Source archive reconstructed and validated."
+
+      - name: Publish complete Android project into this branch
+        run: |
+          set -euo pipefail
+          rm -rf source_parts
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if ! git diff --cached --quiet; then
+            git commit -m "Publish complete Download VF 0.5.0 Android project"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Install Android SDK components
+        run: |
+          set -euo pipefail
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager --install \
+            "platform-tools" \
+            "platforms;android-36" \
+            "build-tools;36.0.0" \
+            "ndk;28.2.13676358"
+
+      - name: Prepare FFmpeg native C++ runtime
+        working-directory: project
+        run: bash scripts/prepare-native-libs.sh "$ANDROID_HOME/ndk/28.2.13676358"
+
+      - name: Set up Gradle 8.13
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.13"
+
+      - name: Build debug APK
+        working-directory: project
+        run: gradle :app:assembleDebug --stacktrace
+
+      - name: Verify APK output
+        run: |
+          set -euo pipefail
+          APK="project/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          ls -lh "$APK"
+
+      - name: Upload debug APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Download-VF-0.5.0-debug
+          path: project/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
