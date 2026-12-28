@@ -116,6 +116,8 @@ import com.osama.downloadvf.data.AudioExtractor
 import com.osama.downloadvf.data.AudioLibrary
 import com.osama.downloadvf.data.AudioOption
 import com.osama.downloadvf.data.DownloadCenter
+import com.osama.downloadvf.data.CookiesStore
+import com.osama.downloadvf.data.YtDlpMaintenance
 import com.osama.downloadvf.data.DownloadItem
 import com.osama.downloadvf.data.DownloadStatus
 import com.osama.downloadvf.data.FacebookVideo
@@ -995,7 +997,21 @@ private fun SettingsScreen(
     var busy by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
+    var cookiesReady by remember { mutableStateOf(CookiesStore.getFile(context) != null) }
+    var cookiesMessage by remember { mutableStateOf<String?>(null) }
+    var engineMessage by remember { mutableStateOf<String?>(null) }
+    var engineBusy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val cookiesPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            runCatching { CookiesStore.import(context, uri) }
+                .onSuccess {
+                    cookiesReady = true
+                    cookiesMessage = tr("Cookies imported securely on this device.", "تم استيراد Cookies محلياً وبأمان على هذا الجهاز.")
+                }
+                .onFailure { cookiesMessage = it.message ?: tr("Import failed.", "فشل الاستيراد.") }
+        }
+    }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         selectedUri = uri
         result = null
@@ -1007,6 +1023,51 @@ private fun SettingsScreen(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) { PageHeader(tr("Settings", "الإعدادات"), tr("Personalize Download VF", "تخصيص Download VF")) }
             TextButton(onClick = onBack) { Text(tr("Done", "تم"), color = p.greenBright) }
+        }
+
+        SettingsSection(tr("YouTube sign-in cookies", "ملف Cookies لتسجيل الدخول إلى YouTube"), p) {
+            Text(
+                tr("Import a Netscape cookies.txt file exported from your browser. It stays inside this app and is never uploaded.", "استورد ملف cookies.txt بصيغة Netscape من المتصفح. يُحفظ داخل التطبيق ولا يُرسل إلى أي خادم."),
+                color = p.muted, fontSize = 12.sp
+            )
+            Text(
+                if (cookiesReady) tr("A cookies file is installed on this device.", "يوجد ملف Cookies محفوظ على هذا الجهاز.") else tr("No cookies file imported.", "لم يتم استيراد ملف Cookies."),
+                color = if (cookiesReady) p.greenBright else p.muted, fontSize = 12.sp
+            )
+            Button(onClick = { cookiesPicker.launch(arrayOf("text/*", "application/octet-stream")) }, modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = p.button, contentColor = p.buttonText)) {
+                Icon(Icons.Filled.FolderOpen, null); Spacer(Modifier.width(7.dp))
+                Text(tr("Import cookies.txt", "استيراد cookies.txt"))
+            }
+            if (cookiesReady) TextButton(onClick = {
+                cookiesReady = !CookiesStore.clear(context)
+                cookiesMessage = tr("Cookies file removed from this device.", "تم حذف ملف Cookies من هذا الجهاز.")
+            }) { Text(tr("Remove cookies file", "حذف ملف Cookies"), color = Color(0xFFD94A43)) }
+            cookiesMessage?.let { Text(it, color = p.greenBright, fontSize = 11.sp) }
+        }
+
+        SettingsSection(tr("yt-dlp engine", "محرك yt-dlp"), p) {
+            Text(tr("The app checks for stable yt-dlp updates automatically. Updates are stored locally.", "يتحقق التطبيق تلقائياً من تحديثات yt-dlp المستقرة ويحفظها محلياً."),
+                color = p.muted, fontSize = 12.sp)
+            Button(onClick = {
+                engineBusy = true
+                engineMessage = null
+                scope.launch {
+                    try {
+                        val version = YtDlpMaintenance.updateIfDue(context, force = true)
+                        engineMessage = tr("Installed version: ", "الإصدار المثبت: ") + version
+                    } catch (exception: Exception) {
+                        engineMessage = exception.message ?: tr("Update failed; previous version was retained.", "فشل التحديث وتم الاحتفاظ بالإصدار السابق.")
+                    } finally { engineBusy = false }
+                }
+            }, enabled = !engineBusy, modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = p.button, contentColor = p.buttonText)) {
+                if (engineBusy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = p.buttonText)
+                else Icon(Icons.Filled.Refresh, null)
+                Spacer(Modifier.width(7.dp))
+                Text(if (engineBusy) tr("Checking…", "جارٍ التحقق…") else tr("Check for yt-dlp update", "التحقق من تحديث yt-dlp"))
+            }
+            engineMessage?.let { Text(it, color = p.greenBright, fontSize = 11.sp) }
         }
 
         SettingsSection(tr("Video to audio", "تحويل الفيديو إلى صوت"), p) {
