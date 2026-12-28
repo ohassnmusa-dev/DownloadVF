@@ -279,13 +279,13 @@ private fun DownloadVFApp(initialLink: String = "") {
                                 tabs.forEach { tab ->
                                     val icon = when (tab) {
                                         AppPage.MUSIC -> Icons.Filled.AudioFile
-                                        AppPage.PLAYER -> Icons.Filled.VideoLibrary
+                                        AppPage.PLAYER -> Icons.Filled.MusicNote
                                         AppPage.DOWNLOADS -> Icons.Filled.Download
                                         else -> Icons.Filled.Home
                                     }
                                     val label = when (tab) {
                                         AppPage.MUSIC -> tr("Music", "الصوت")
-                                        AppPage.PLAYER -> tr("Player", "المشغل")
+                                        AppPage.PLAYER -> tr("Audio", "الصوت")
                                         AppPage.DOWNLOADS -> tr("Downloads", "التنزيلات")
                                         else -> tr("Home", "الرئيسية")
                                     }
@@ -738,7 +738,7 @@ private fun DownloadCard(item: DownloadItem, onPlay: (Uri, Boolean) -> Unit) {
                 }) {
                     Icon(Icons.Filled.PlayArrow, null)
                     Spacer(Modifier.width(5.dp))
-                    Text(tr("Play in Download VF", "تشغيل في Download VF"), color = p.greenBright)
+                    Text(if (item.audioOnly) tr("Play audio in Download VF", "تشغيل الصوت داخل التطبيق") else tr("Open video externally", "فتح الفيديو بمشغل خارجي"), color = p.greenBright)
                 }
             }
         }
