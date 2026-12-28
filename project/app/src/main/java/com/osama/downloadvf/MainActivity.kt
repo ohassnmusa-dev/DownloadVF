@@ -732,7 +732,8 @@ private fun DownloadCard(item: DownloadItem, onPlay: (Uri, Boolean) -> Unit) {
                 )
                 TextButton(onClick = {
                     val location = item.outputPath
-                    val uri = if (location.startsWith("content://")) Uri.parse(location) else Uri.fromFile(File(location))
+                    val uri = if (location.startsWith("content://")) Uri.parse(location)
+                        else FileProvider.getUriForFile(context, "com.osama.downloadvf.fileprovider", File(location))
                     onPlay(uri, item.audioOnly)
                 }) {
                     Icon(Icons.Filled.PlayArrow, null)
@@ -1147,7 +1148,7 @@ private fun SettingsScreen(
         SettingsSection(tr("App details", "تفاصيل التطبيق"), p) {
             DetailRow(tr("App name", "اسم التطبيق"), "Download VF", p)
             DetailRow(tr("Developer", "المطور"), "Osama Hassan Musa", p)
-            DetailRow(tr("Version", "الإصدار"), "0.6.0", p)
+            DetailRow(tr("Version", "الإصدار"), "0.6.1", p)
             DetailRow(tr("Platform", "المنصة"), "Android", p)
             Text(tr("Public or account-accessible Facebook and YouTube videos can be analyzed. Available qualities depend on the source.", "يمكن تحليل فيديوهات فيسبوك ويوتيوب العامة أو المتاحة لحسابك. تعتمد الدقات على الصيغ التي يوفرها المصدر."), color = p.muted, fontSize = 11.sp)
         }
