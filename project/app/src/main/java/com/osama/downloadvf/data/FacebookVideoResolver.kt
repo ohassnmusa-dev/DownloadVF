@@ -36,7 +36,9 @@ class FacebookVideoResolver(private val context: Context) {
             addOption("--retries", "2")
             if (cookies != null) addOption("--cookies", cookies.absolutePath)
         }
-        val response = YoutubeDL.getInstance().execute(request, "resolve-${UUID.randomUUID()}") { _, _, _ -> }
+        val response = synchronized(YoutubeDLOperationLock.monitor) {
+            YoutubeDL.getInstance().execute(request, "resolve-${UUID.randomUUID()}") { _, _, _ -> }
+        }
         val jsonText = response.out
         val start = jsonText.indexOf('{')
         val end = jsonText.lastIndexOf('}')
