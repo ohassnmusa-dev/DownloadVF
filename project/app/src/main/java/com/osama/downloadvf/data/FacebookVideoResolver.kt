@@ -92,11 +92,17 @@ class FacebookVideoResolver(private val context: Context) {
             }
         }
 
+        // Prefer the smallest known audio-only stream.
         val bestAudioOnly = audioFormats
             .filterNot { it.hasVideo }
-            .maxWithOrNull(compareBy<AudioFormatCandidate> { audioScore(it) })
-        val bestAudioMetadata = audioFormats.maxWithOrNull(compareBy<AudioFormatCandidate> { audioScore(it) })
-        val audioSize = bestAudioOnly?.size ?: bestAudioMetadata?.let {
+            .minWithOrNull(
+                compareBy<AudioFormatCandidate> { it.size?.bytes ?: Long.MAX_VALUE }
+                    .thenBy { it.abrKbps ?: Double.MAX_VALUE }
+            )
+        val bestAudioMetadata = bestAudioOnly ?: audioFormats
+            .filterNot { it.hasVideo }
+            .minByOrNull { it.abrKbps ?: Double.MAX_VALUE }
+        val audioSize = bestAudioMetadata?.size ?: bestAudioMetadata?.let {
             estimateFromBitrate(it.abrKbps, durationSeconds)
         }
 
@@ -117,11 +123,11 @@ class FacebookVideoResolver(private val context: Context) {
         val uniqueByHeight = videoFormats
             .groupBy { it.height }
             .mapNotNull { (height, sameResolution) ->
-                // Prefer a stream that already contains audio, then MP4, then the highest bitrate.
-                val chosen = sameResolution.maxWithOrNull(
-                    compareBy<VideoFormatCandidate> { if (it.hasAudio) 1 else 0 }
-                        .thenBy { containerScore(it.extension) }
-                        .thenBy { it.totalBitrateKbps ?: 0.0 }
+                // Choose the smallest available video representation at this resolution.
+                val chosen = sameResolution.minWithOrNull(
+                    compareBy<VideoFormatCandidate> { it.size?.bytes ?: Long.MAX_VALUE }
+                        .thenBy { if (it.extension == "mp4") 0 else 1 }
+                        .thenBy { it.totalBitrateKbps ?: Double.MAX_VALUE }
                 ) ?: return@mapNotNull null
 
                 // Do not offer a silent video when the source has no audio stream to attach.
@@ -130,9 +136,10 @@ class FacebookVideoResolver(private val context: Context) {
                 val selector = if (chosen.hasAudio) {
                     chosen.formatId
                 } else {
-                    // Prefer YouTube's M4A audio when available for reliable MP4 muxing;
-                    // fall back to the best available audio stream for other sources.
-                    "${chosen.formatId}+bestaudio[ext=m4a]/bestaudio/best"
+                    // Pair video-only with the smallest selected audio-only stream.
+                    val smallestAudioId = bestAudioOnly?.formatId
+                    if (smallestAudioId != null) "${chosen.formatId}+${smallestAudioId}"
+                    else "${chosen.formatId}+bestaudio/best"
                 }
 
                 // For video-only streams, include an audio-size estimate when yt-dlp exposes
