@@ -176,8 +176,6 @@ class MainActivity : ComponentActivity() {
 private fun DownloadVFApp(initialLink: String = "") {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val openVideoWithText = tr("Open video with", "فتح الفيديو باستخدام")
-    val noExternalPlayerText = tr("No external video player is available.", "لا يوجد مشغل فيديو خارجي متاح.")
     val preferences = remember { context.getSharedPreferences("download_vf_preferences", 0) }
 
     var page by remember { mutableStateOf(AppPage.HOME) }
@@ -193,6 +191,8 @@ private fun DownloadVFApp(initialLink: String = "") {
         mutableStateOf(runCatching { ButtonAccent.valueOf(preferences.getString("button_accent", "GREEN") ?: "GREEN") }.getOrDefault(ButtonAccent.GREEN))
     }
     var arabic by remember { mutableStateOf(preferences.getBoolean("arabic", false)) }
+    val openVideoWithText = if (arabic) "فتح الفيديو باستخدام" else "Open video with"
+    val noExternalPlayerText = if (arabic) "لا يوجد مشغل فيديو خارجي متاح." else "No external video player is available."
 
     LaunchedEffect(darkTheme, accent, arabic) {
         preferences.edit()
