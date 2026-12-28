@@ -143,14 +143,14 @@ private data class AppPalette(
 )
 
 private val LightPalette = AppPalette(
-    background = Color(0xFFF4F8F5), surface = Color(0xFFFFFFFF), surfaceAlt = Color(0xFFE8F1EA),
-    text = Color(0xFF132018), muted = Color(0xFF607067), green = Color(0xFF168443),
-    greenBright = Color(0xFF20A957), button = Color(0xFF168443), buttonText = Color.White
+    background = Color(0xFFF3F6F3), surface = Color(0xFFFFFFFF), surfaceAlt = Color(0xFFEAF0EB),
+    text = Color(0xFF102018), muted = Color(0xFF65736A), green = Color(0xFF147A43),
+    greenBright = Color(0xFF19A45A), button = Color(0xFF147A43), buttonText = Color.White
 )
 private val DarkPalette = AppPalette(
-    background = Color(0xFF090D0A), surface = Color(0xFF121A15), surfaceAlt = Color(0xFF1A261E),
-    text = Color(0xFFF4F8F5), muted = Color(0xFF9AA99E), green = Color(0xFF16A34A),
-    greenBright = Color(0xFF22C55E), button = Color(0xFF16A34A), buttonText = Color.White
+    background = Color(0xFF080E0A), surface = Color(0xFF111A14), surfaceAlt = Color(0xFF1B2920),
+    text = Color(0xFFF2F7F3), muted = Color(0xFFA0ADA4), green = Color(0xFF15934B),
+    greenBright = Color(0xFF2BC66B), button = Color(0xFF15934B), buttonText = Color.White
 )
 private val LocalPalette = staticCompositionLocalOf { DarkPalette }
 private val LocalArabic = staticCompositionLocalOf { false }
@@ -395,7 +395,7 @@ private fun HomeScreen(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 17.dp),
         verticalArrangement = Arrangement.spacedBy(15.dp)
     ) {
-        Box(Modifier.fillMaxWidth().height(174.dp).padding(top = 9.dp).clip(RoundedCornerShape(23.dp))) {
+        Box(Modifier.fillMaxWidth().height(190.dp).padding(top = 9.dp).clip(RoundedCornerShape(25.dp))) {
             AsyncImage(
                 model = R.drawable.download_vf_cover,
                 contentDescription = "Download VF cover",
@@ -407,7 +407,11 @@ private fun HomeScreen(
                     Brush.verticalGradient(listOf(Color(0x22000000), Color(0xCC000000)))
                 )
             )
-            IconButton(onClick = onSettings, modifier = Modifier.align(Alignment.TopEnd).padding(7.dp)) {
+            IconButton(
+                onClick = onSettings,
+                modifier = Modifier.align(Alignment.TopEnd).padding(10.dp)
+                    .clip(CircleShape).background(Color.Black.copy(alpha = .28f))
+            ) {
                 Icon(Icons.Filled.Settings, tr("Settings", "الإعدادات"), tint = Color.White)
             }
             Column(
@@ -420,12 +424,28 @@ private fun HomeScreen(
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Text(tr("Save your favourite videos", "احفظ فيديوهاتك المفضلة"), color = p.text, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-            Text(tr("Paste a Facebook or YouTube video link to see available formats.", "ألصق رابط فيديو من فيسبوك أو يوتيوب لعرض الصيغ المتاحة."), color = p.muted, fontSize = 13.sp)
+            Text(tr("Everything you want to save", "احفظ ما تريد بسهولة"), color = p.text, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
+            Text(tr("Fast, clear downloads with format and file-size details.", "تنزيلات واضحة وسريعة مع تفاصيل الصيغ وأحجام الملفات."), color = p.muted, fontSize = 13.sp)
         }
 
-        Card(colors = CardDefaults.cardColors(containerColor = p.surface), shape = RoundedCornerShape(22.dp)) {
-            Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("Facebook", "YouTube").forEach { platform ->
+                Box(
+                    Modifier.clip(RoundedCornerShape(50))
+                        .background(p.green.copy(alpha = .10f))
+                        .padding(horizontal = 12.dp, vertical = 7.dp)
+                ) {
+                    Text(platform, color = p.greenBright, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+
+        Card(
+            colors = CardDefaults.cardColors(containerColor = p.surface),
+            shape = RoundedCornerShape(22.dp),
+            elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
+        ) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Filled.Link, null, tint = p.greenBright)
                     Spacer(Modifier.width(8.dp))
@@ -499,8 +519,12 @@ private fun VideoQualityCard(
 ) {
     val p = LocalPalette.current
     var audioMode by remember(video.webpageUrl) { mutableStateOf(false) }
-    Card(colors = CardDefaults.cardColors(containerColor = p.surface), shape = RoundedCornerShape(22.dp)) {
-        Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = p.surface),
+        shape = RoundedCornerShape(22.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
+    ) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (!video.thumbnailUrl.isNullOrBlank()) {
                 AsyncImage(
                     model = video.thumbnailUrl,
@@ -583,8 +607,8 @@ private fun QualityRow(option: QualityOption, selected: Boolean, onClick: () -> 
     val p = LocalPalette.current
     Row(
         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-            .background(if (selected) p.green.copy(alpha = .14f) else p.surfaceAlt)
-            .clickable(onClick = onClick).padding(horizontal = 9.dp, vertical = 8.dp),
+            .background(if (selected) p.green.copy(alpha = .16f) else p.surfaceAlt)
+            .clickable(onClick = onClick).padding(horizontal = 10.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         RadioButton(selected = selected, onClick = onClick)
@@ -601,8 +625,8 @@ private fun AudioQualityRow(option: AudioOption, selected: Boolean, onClick: () 
     val p = LocalPalette.current
     Row(
         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-            .background(if (selected) p.green.copy(alpha = .14f) else p.surfaceAlt)
-            .clickable(onClick = onClick).padding(horizontal = 9.dp, vertical = 8.dp),
+            .background(if (selected) p.green.copy(alpha = .16f) else p.surfaceAlt)
+            .clickable(onClick = onClick).padding(horizontal = 10.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         RadioButton(selected = selected, onClick = onClick)
@@ -1165,8 +1189,12 @@ private fun SettingsScreen(
 
 @Composable
 private fun SettingsSection(title: String, p: AppPalette, content: @Composable () -> Unit) {
-    Card(colors = CardDefaults.cardColors(containerColor = p.surface), shape = RoundedCornerShape(18.dp)) {
-        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = p.surface),
+        shape = RoundedCornerShape(18.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+    ) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
             Text(title, color = p.text, fontWeight = FontWeight.Bold, fontSize = 15.sp)
             content()
         }
@@ -1216,7 +1244,7 @@ private fun shareApplication(context: android.content.Context) {
 private fun PageHeader(title: String, subtitle: String) {
     val p = LocalPalette.current
     Column(Modifier.padding(top = 7.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(title, color = p.text, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
+        Text(title, color = p.text, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
         Text(subtitle, color = p.muted, fontSize = 12.sp)
     }
 }
