@@ -12,11 +12,11 @@ android {
         applicationId = "com.osama.downloadvf"
         minSdk = 24
         targetSdk = 35
-        versionCode = 5
-        versionName = "0.5.0"
+        versionCode = 6
+        versionName = "0.6.0"
 
-        // The initial release targets current 64-bit and common 32-bit Android phones.
-        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
+        // ARM64 only: exclude unused native ABIs from this build.
+        ndk { abiFilters += listOf("arm64-v8a") }
     }
 
     buildTypes {
