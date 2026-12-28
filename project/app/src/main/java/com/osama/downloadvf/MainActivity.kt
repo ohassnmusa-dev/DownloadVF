@@ -176,8 +176,8 @@ class MainActivity : ComponentActivity() {
 private fun DownloadVFApp(initialLink: String = "") {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val openVideoWithText = openVideoWithText
-    val noExternalPlayerText = noExternalPlayerText
+    val openVideoWithText = tr("Open video with", "فتح الفيديو باستخدام")
+    val noExternalPlayerText = tr("No external video player is available.", "لا يوجد مشغل فيديو خارجي متاح.")
     val preferences = remember { context.getSharedPreferences("download_vf_preferences", 0) }
 
     var page by remember { mutableStateOf(AppPage.HOME) }
@@ -1005,9 +1005,9 @@ private fun SettingsScreen(
     var engineMessage by remember { mutableStateOf<String?>(null) }
     var engineBusy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    val cookiesImportedText = cookiesImportedText
+    val cookiesImportedText = tr("Cookies imported securely on this device.", "تم استيراد Cookies محلياً وبأمان على هذا الجهاز.")
     val cookiesImportFailedText = tr("Import failed.", "فشل الاستيراد.")
-    val cookiesRemovedText = cookiesRemovedText
+    val cookiesRemovedText = tr("Cookies file removed from this device.", "تم حذف ملف Cookies من هذا الجهاز.")
     val installedVersionPrefix = tr("Installed version: ", "الإصدار المثبت: ")
     val updateFailedText = tr("Update failed; previous version was retained.", "فشل التحديث وتم الاحتفاظ بالإصدار السابق.")
     val cookiesPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -1015,7 +1015,7 @@ private fun SettingsScreen(
             runCatching { CookiesStore.import(context, uri) }
                 .onSuccess {
                     cookiesReady = true
-                    cookiesMessage = tr("Cookies imported securely on this device.", "تم استيراد Cookies محلياً وبأمان على هذا الجهاز.")
+                    cookiesMessage = cookiesImportedText
                 }
                 .onFailure { cookiesMessage = it.message ?: cookiesImportFailedText }
         }
@@ -1049,7 +1049,7 @@ private fun SettingsScreen(
             }
             if (cookiesReady) TextButton(onClick = {
                 cookiesReady = !CookiesStore.clear(context)
-                cookiesMessage = tr("Cookies file removed from this device.", "تم حذف ملف Cookies من هذا الجهاز.")
+                cookiesMessage = cookiesRemovedText
             }) { Text(tr("Remove cookies file", "حذف ملف Cookies"), color = Color(0xFFD94A43)) }
             cookiesMessage?.let { Text(it, color = p.greenBright, fontSize = 11.sp) }
         }
