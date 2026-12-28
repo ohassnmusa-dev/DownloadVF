@@ -1,4 +1,4 @@
-name: Build Download VF ARM64 Release APK
+name: Build Download VF ARM64 Release APK (0.6.1)
 
 on:
   push:
