@@ -25,5 +25,5 @@ copy_runtime() {
 }
 
 copy_runtime "arm64-v8a" "aarch64-linux-android"
-copy_runtime "armeabi-v7a" "arm-linux-androideabi"
-echo "Packaged libc++_shared.so for arm64-v8a and armeabi-v7a."
+rm -rf "$JNI_DIR/armeabi-v7a" "$JNI_DIR/x86" "$JNI_DIR/x86_64"
+echo "Packaged libc++_shared.so for arm64-v8a only."
