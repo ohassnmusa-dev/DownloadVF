@@ -101,7 +101,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
@@ -110,7 +109,6 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
-import androidx.media3.ui.PlayerView
 import coil.compose.AsyncImage
 import com.osama.downloadvf.data.AudioExtractor
 import com.osama.downloadvf.data.AudioLibrary
@@ -342,9 +340,18 @@ private fun DownloadVFApp(initialLink: String = "") {
                                     startDownload(option.formatSelector, "Audio • ${option.label} • ${option.extension.uppercase()}", option.sizeBytes, true)
                                 }
                             )
-                            AppPage.DOWNLOADS -> DownloadsScreen(downloads) { uri ->
-                                playerUri = uri
-                                page = AppPage.PLAYER
+                            AppPage.DOWNLOADS -> DownloadsScreen(downloads) { uri, audioOnly ->
+                                if (audioOnly) {
+                                    playerUri = uri
+                                    page = AppPage.PLAYER
+                                } else {
+                                    val videoIntent = Intent(Intent.ACTION_VIEW).apply {
+                                        setDataAndType(uri, "video/*")
+                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                    }
+                                    runCatching { context.startActivity(Intent.createChooser(videoIntent, tr("Open video with", "فتح الفيديو باستخدام"))) }
+                                        .onFailure { android.widget.Toast.makeText(context, tr("No external video player is available.", "لا يوجد مشغل فيديو خارجي متاح."), android.widget.Toast.LENGTH_LONG).show() }
+                                }
                             }
                             AppPage.PLAYER -> PlayerScreen(initialUri = playerUri)
                             AppPage.MUSIC -> MusicScreen()
@@ -606,7 +613,7 @@ private fun AudioQualityRow(option: AudioOption, selected: Boolean, onClick: () 
 }
 
 @Composable
-private fun DownloadsScreen(items: List<DownloadItem>, onPlay: (Uri) -> Unit) {
+private fun DownloadsScreen(items: List<DownloadItem>, onPlay: (Uri, Boolean) -> Unit) {
     val p = LocalPalette.current
     Column(Modifier.fillMaxSize().padding(17.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -628,7 +635,7 @@ private fun DownloadsScreen(items: List<DownloadItem>, onPlay: (Uri) -> Unit) {
 }
 
 @Composable
-private fun DownloadCard(item: DownloadItem, onPlay: (Uri) -> Unit) {
+private fun DownloadCard(item: DownloadItem, onPlay: (Uri, Boolean) -> Unit) {
     val context = LocalContext.current
     val p = LocalPalette.current
     fun control(action: String) {
@@ -726,7 +733,7 @@ private fun DownloadCard(item: DownloadItem, onPlay: (Uri) -> Unit) {
                 TextButton(onClick = {
                     val location = item.outputPath
                     val uri = if (location.startsWith("content://")) Uri.parse(location) else Uri.fromFile(File(location))
-                    onPlay(uri)
+                    onPlay(uri, item.audioOnly)
                 }) {
                     Icon(Icons.Filled.PlayArrow, null)
                     Spacer(Modifier.width(5.dp))
@@ -896,7 +903,6 @@ private fun MusicScreen() {
     }
 }
 
-@OptIn(androidx.media3.common.util.UnstableApi::class)
 @Composable
 private fun PlayerScreen(initialUri: Uri? = null) {
     val context = LocalContext.current
@@ -936,21 +942,15 @@ private fun PlayerScreen(initialUri: Uri? = null) {
     }
 
     Column(Modifier.fillMaxSize().padding(17.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
-        PageHeader(tr("Player", "المشغل"), tr("Play video and audio", "تشغيل الفيديو والصوت"))
-        Card(colors = CardDefaults.cardColors(containerColor = Color.Black), shape = RoundedCornerShape(21.dp)) {
-            Box(Modifier.fillMaxWidth().height(225.dp), contentAlignment = Alignment.Center) {
-                if (controller != null) {
-                    AndroidView(
-                        factory = { PlayerView(it).apply { useController = true; player = controller } },
-                        update = { it.player = controller },
-                        modifier = Modifier.fillMaxSize()
-                    )
-                } else CircularProgressIndicator(color = p.greenBright)
+        PageHeader(tr("Audio player", "مشغل الصوت"), tr("Play audio and manage your queue", "تشغيل الملفات الصوتية وإدارة قائمة التشغيل"))
+        Card(colors = CardDefaults.cardColors(containerColor = p.surface), shape = RoundedCornerShape(21.dp)) {
+            Box(Modifier.fillMaxWidth().height(170.dp), contentAlignment = Alignment.Center) {
+                Icon(Icons.Filled.MusicNote, null, tint = p.greenBright, modifier = Modifier.size(76.dp))
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-            FilledTonalButton(onClick = { picker.launch(arrayOf("video/*", "audio/*")) }, modifier = Modifier.weight(1f)) {
-                Icon(Icons.Filled.FolderOpen, null); Spacer(Modifier.width(6.dp)); Text(tr("Open media", "فتح ملف"))
+            FilledTonalButton(onClick = { picker.launch(arrayOf("audio/*")) }, modifier = Modifier.weight(1f)) {
+                Icon(Icons.Filled.FolderOpen, null); Spacer(Modifier.width(6.dp)); Text(tr("Open audio", "فتح ملف صوتي"))
             }
             Box {
                 FilledTonalButton(onClick = { speedMenu = true }, enabled = controller != null) {
