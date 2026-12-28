@@ -7,12 +7,22 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.roundToLong
 
 class FacebookVideoResolver(private val context: Context) {
+    companion object {
+        private const val CACHE_TTL_MS = 3 * 60 * 1000L
+        private val cache = ConcurrentHashMap<String, Pair<Long, FacebookVideo>>()
+    }
 
     suspend fun resolve(rawUrl: String): FacebookVideo = withContext(Dispatchers.IO) {
         val url = rawUrl.trim()
+        val cookies = CookiesStore.getFile(context)
+        val cacheKey = url + "|" + (cookies?.lastModified() ?: 0L)
+        cache[cacheKey]?.takeIf { System.currentTimeMillis() - it.first < CACHE_TTL_MS }?.let {
+            return@withContext it.second
+        }
         require(isSupportedVideoUrl(url)) { "أدخل رابط فيديو من Facebook أو YouTube." }
 
         val request = YoutubeDLRequest(url).apply {
@@ -21,6 +31,10 @@ class FacebookVideoResolver(private val context: Context) {
             addOption("--no-warnings")
             addOption("--no-playlist")
             addOption("--ignore-errors")
+            addOption("--socket-timeout", "15")
+            addOption("--extractor-retries", "2")
+            addOption("--retries", "2")
+            if (cookies != null) addOption("--cookies", cookies.absolutePath)
         }
         val response = YoutubeDL.getInstance().execute(request, "resolve-${UUID.randomUUID()}") { _, _, _ -> }
         val jsonText = response.out
@@ -45,7 +59,13 @@ class FacebookVideoResolver(private val context: Context) {
             uploader = root.optString("uploader").takeIf { it.isNotBlank() },
             qualities = parsed.first,
             audioQualities = parsed.second
-        )
+        ).also { result ->
+            cache[cacheKey] = System.currentTimeMillis() to result
+            if (cache.size > 32) {
+                val cutoff = System.currentTimeMillis() - CACHE_TTL_MS
+                cache.entries.removeIf { it.value.first < cutoff }
+            }
+        }
     }
 
     /** One video option per actual pixel height, not one row per yt-dlp format id. */
@@ -116,7 +136,7 @@ class FacebookVideoResolver(private val context: Context) {
                 sizeBytes = audioSize?.bytes,
                 note = bestAudioMetadata?.abrKbps?.let { "${it.roundToLong()} kbps" } ?: "Best available audio",
                 formatSelector = bestAudioOnly?.formatId ?: "bestaudio/best",
-                sizeIsApproximate = true
+                sizeIsApproximate = audioSize?.approximate ?: true
             )
         } else null
 
