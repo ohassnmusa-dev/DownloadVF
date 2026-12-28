@@ -96,7 +96,8 @@ class FacebookDownloadService : Service() {
                     if (item.audioOnly) {
                         addOption("--extract-audio")
                         addOption("--audio-format", "m4a")
-                        addOption("--audio-quality", "0")
+                        val youtubeAudio = isYouTubeUrl(url)
+                        addOption("--audio-quality", if (youtubeAudio) "128K" else "0")
                     } else {
                         addOption("--merge-output-format", "mp4")
                     }
@@ -161,6 +162,12 @@ class FacebookDownloadService : Service() {
         active[id] = job
         job.start()
         return START_NOT_STICKY
+    }
+
+    private fun isYouTubeUrl(url: String): Boolean {
+        val host = runCatching { java.net.URI(url).host?.lowercase()?.removePrefix("www.") }.getOrNull() ?: return false
+        return host == "youtube.com" || host.endsWith(".youtube.com") || host == "youtu.be" ||
+            host == "youtube-nocookie.com" || host.endsWith(".youtube-nocookie.com")
     }
 
     private fun stopIfIdle(startId: Int) { if (active.isEmpty()) { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf(startId) } }
