@@ -151,7 +151,10 @@ class FacebookVideoResolver(private val context: Context) {
             .mapNotNull { (height, sameResolution) ->
                 // Choose the smallest available video representation at this resolution.
                 val chosen = sameResolution.minWithOrNull(
-                    compareBy<VideoFormatCandidate> { it.size?.bytes ?: Long.MAX_VALUE }
+                    compareBy<VideoFormatCandidate> {
+                        val videoBytes = it.size?.bytes ?: return@compareBy Long.MAX_VALUE
+                        if (it.hasAudio) videoBytes else videoBytes + (bestAudioOnly?.size?.bytes ?: 0L)
+                    }
                         .thenBy { if (it.extension == "mp4") 0 else 1 }
                         .thenBy { it.totalBitrateKbps ?: Double.MAX_VALUE }
                 ) ?: return@mapNotNull null
