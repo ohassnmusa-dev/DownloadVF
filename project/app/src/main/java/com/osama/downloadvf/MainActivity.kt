@@ -351,8 +351,8 @@ private fun DownloadVFApp(initialLink: String = "") {
                                         setDataAndType(uri, "video/*")
                                         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                     }
-                                    runCatching { context.startActivity(Intent.createChooser(videoIntent, tr("Open video with", "فتح الفيديو باستخدام"))) }
-                                        .onFailure { android.widget.Toast.makeText(context, tr("No external video player is available.", "لا يوجد مشغل فيديو خارجي متاح."), android.widget.Toast.LENGTH_LONG).show() }
+                                    runCatching { context.startActivity(Intent.createChooser(videoIntent, openVideoWithText)) }
+                                        .onFailure { android.widget.Toast.makeText(context, noExternalPlayerText, android.widget.Toast.LENGTH_LONG).show() }
                                 }
                             }
                             AppPage.PLAYER -> PlayerScreen(initialUri = playerUri)
