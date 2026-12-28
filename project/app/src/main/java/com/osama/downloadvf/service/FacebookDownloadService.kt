@@ -15,6 +15,7 @@ import com.osama.downloadvf.data.DownloadCenter
 import com.osama.downloadvf.data.DownloadItem
 import com.osama.downloadvf.data.DownloadStatus
 import com.osama.downloadvf.data.CookiesStore
+import com.osama.downloadvf.data.YoutubeDLOperationLock
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
 import kotlinx.coroutines.CoroutineScope
@@ -101,7 +102,8 @@ class FacebookDownloadService : Service() {
                     }
                     addOption("-o", File(folder, "%(title).80s-%(format_id)s.%(ext)s").absolutePath)
                 }
-                val response = YoutubeDL.getInstance().execute(request, id) { progress, eta, statusLine ->
+                val response = synchronized(YoutubeDLOperationLock.monitor) {
+                    YoutubeDL.getInstance().execute(request, id) { progress, eta, statusLine ->
                     val percent = progress.toInt().coerceIn(0, 100)
                     val line = statusLine.orEmpty()
                     val speed = Regex("""(?i)\bat\s+([0-9.]+\s*[kmg]?i?b/s)""").find(line)?.groupValues?.getOrNull(1)
@@ -119,6 +121,7 @@ class FacebookDownloadService : Service() {
                     getSystemService(NotificationManager::class.java).notify(
                         notificationId(id), makeNotification(title, percent, "$percent%$etaLabel")
                     )
+                    }
                 }
                 val output = folder.listFiles()?.filter {
                     it.isFile && !it.name.endsWith(".part") && !it.name.endsWith(".ytdl")
