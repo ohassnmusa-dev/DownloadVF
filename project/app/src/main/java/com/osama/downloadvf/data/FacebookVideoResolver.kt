@@ -48,7 +48,8 @@ class FacebookVideoResolver(private val context: Context) {
 
         val root = JSONObject(jsonText.substring(start, end + 1))
         val duration = root.optLong("duration", -1L).takeIf { it > 0L }
-        val parsed = parseFormats(root, duration)
+        val isYouTube = isYouTubeUrl(url)
+        val parsed = parseFormats(root, duration, isYouTube)
         require(parsed.first.isNotEmpty() || parsed.second.isNotEmpty()) {
             "تم العثور على الرابط، لكن المصدر لم يعرض صيغ فيديو أو صوت قابلة للتنزيل."
         }
@@ -71,7 +72,7 @@ class FacebookVideoResolver(private val context: Context) {
     }
 
     /** One video option per actual pixel height, not one row per yt-dlp format id. */
-    private fun parseFormats(root: JSONObject, durationSeconds: Long?): Pair<List<QualityOption>, List<AudioOption>> {
+    private fun parseFormats(root: JSONObject, durationSeconds: Long?, isYouTube: Boolean): Pair<List<QualityOption>, List<AudioOption>> {
         val formats = root.optJSONArray("formats") ?: return emptyList<QualityOption>() to emptyList()
         val videoFormats = mutableListOf<VideoFormatCandidate>()
         val audioFormats = mutableListOf<AudioFormatCandidate>()
@@ -131,14 +132,17 @@ class FacebookVideoResolver(private val context: Context) {
         // A single Audio Only action uses the best real audio-only stream when present.
         // If the source exposes audio only inside a combined stream, yt-dlp's bestaudio/best
         // selector is used and FFmpeg extracts the audio track during download.
+        val youtubeAudioSize = durationSeconds?.let {
+            SizeEstimate((128_000.0 / 8.0 * it).roundToLong(), approximate = true)
+        }
         val audioOption = if (audioFormats.isNotEmpty()) {
             AudioOption(
-                formatId = bestAudioOnly?.formatId ?: "bestaudio/best",
+                formatId = if (isYouTube) "bestaudio/best" else (bestAudioOnly?.formatId ?: "bestaudio/best"),
                 extension = "m4a",
-                sizeBytes = audioSize?.bytes,
-                note = bestAudioMetadata?.abrKbps?.let { "${it.roundToLong()} kbps" } ?: "Best available audio",
-                formatSelector = bestAudioOnly?.formatId ?: "bestaudio/best",
-                sizeIsApproximate = audioSize?.approximate ?: true
+                sizeBytes = if (isYouTube) youtubeAudioSize?.bytes else audioSize?.bytes,
+                note = if (isYouTube) "128 kbps" else (bestAudioMetadata?.abrKbps?.let { "${it.roundToLong()} kbps" } ?: "Best available audio"),
+                formatSelector = if (isYouTube) "bestaudio/best" else (bestAudioOnly?.formatId ?: "bestaudio/best"),
+                sizeIsApproximate = if (isYouTube) true else (audioSize?.approximate ?: true)
             )
         } else null
 
@@ -186,7 +190,10 @@ class FacebookVideoResolver(private val context: Context) {
                     sizeIsApproximate = combinedSize?.approximate ?: true
                 )
             }
-            .sortedBy { it.height ?: Int.MAX_VALUE }
+            .let { options ->
+                if (isYouTube) options.sortedByDescending { it.height ?: 0 }
+                else options.sortedBy { it.height ?: Int.MAX_VALUE }
+            }
 
         return uniqueByHeight to listOfNotNull(audioOption)
     }
@@ -249,6 +256,12 @@ class FacebookVideoResolver(private val context: Context) {
         "webm" -> 3
         "mkv" -> 2
         else -> 1
+    }
+
+    private fun isYouTubeUrl(url: String): Boolean {
+        val host = runCatching { java.net.URI(url).host?.lowercase()?.removePrefix("www.") }.getOrNull() ?: return false
+        return host == "youtube.com" || host.endsWith(".youtube.com") || host == "youtu.be" ||
+            host == "youtube-nocookie.com" || host.endsWith(".youtube-nocookie.com")
     }
 
     private fun isSupportedVideoUrl(url: String): Boolean {
